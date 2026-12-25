@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root {
+    --bg: #0a0f16;
+    --bg2: #0e1620;
+    --panel: #111b26;
+    --panel2: #0d151e;
+    --border: #1f2d3d;
+    --text: #e7eef7;
+    --muted: #8ba0b8;
+    --dim: #5d7086;
+    --accent: #2dd4bf;
+    --accent-soft: rgba(45, 212, 191, .14);
+    --warm: #ffb86b;
+    --warm-soft: rgba(255, 184, 107, .16);
+    --danger: #f87171;
+    --radius: 18px;
+    --shadow: 0 24px 60px rgba(0, 0, 0, .32);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background:
+      radial-gradient(1200px 600px at 12% -8%, rgba(45, 212, 191, .13), transparent 60%),
+      radial-gradient(900px 500px at 95% 0%, rgba(255, 184, 107, .10), transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+    line-height: 1.45;
+  }
+  .wrap { max-width: 1480px; margin: 0 auto; padding: 28px 24px 44px; }
+  header.top {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    gap: 24px; flex-wrap: wrap; margin-bottom: 22px;
+  }
+  .brand { display: flex; align-items: center; gap: 13px; }
+  .logo {
+    width: 46px; height: 46px; border-radius: 14px;
+    display: grid; place-items: center;
+    font-size: 24px; color: #06211f;
+    background: linear-gradient(140deg, var(--accent), #8ee8d8);
+    box-shadow: 0 8px 30px rgba(45, 212, 191, .28);
+  }
+  h1 { margin: 0; font-size: 25px; letter-spacing: -.02em; }
+  .brand small { display: block; color: var(--muted); font-size: 13px; font-weight: 500; margin-top: 2px; }
+  .period {
+    padding: 9px 14px; border: 1px solid var(--border); border-radius: 999px;
+    color: var(--muted); font-size: 13px; white-space: nowrap;
+    background: rgba(17, 27, 38, .65);
+  }
+  .period strong { color: var(--text); font-weight: 650; }
+  .cards {
+    display: grid; gap: 12px; margin-bottom: 20px;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .card {
+    background: linear-gradient(180deg, rgba(23, 37, 52, .92), rgba(13, 21, 30, .92));
+    border: 1px solid var(--border); border-radius: 15px;
+    padding: 14px 16px; min-width: 0;
+  }
+  .card .label {
+    color: var(--dim); font-size: 10.5px; font-weight: 700;
+    letter-spacing: .11em; text-transform: uppercase;
+  }
+  .card .value { font-size: 22px; font-weight: 720; letter-spacing: -.02em; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .note { color: var(--muted); font-size: 11.5px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card.accent .value { color: var(--accent); }
+  .card.warm .value { color: var(--warm); }
+  main {
+    display: grid; gap: 18px;
+    grid-template-columns: minmax(0, 1.65fr) minmax(330px, 1fr);
+    grid-template-areas: "charts map" "runs map";
+    align-items: start;
+  }
+  .panel {
+    background: linear-gradient(180deg, rgba(18, 29, 41, .96), rgba(11, 19, 27, .96));
+    border: 1px solid var(--border); border-radius: var(--radius);
+    box-shadow: var(--shadow); overflow: hidden;
+  }
+  .charts { grid-area: charts; padding: 18px 20px 12px; }
+  .runs-panel { grid-area: runs; padding: 18px 20px 20px; }
+  .map-panel { grid-area: map; position: sticky; top: 18px; }
+  .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+  .segmented {
+    display: inline-flex; gap: 2px; padding: 4px;
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 12px;
+  }
+  .segmented button {
+    appearance: none; border: 0; background: transparent; color: var(--muted);
+    font: inherit; font-size: 13px; font-weight: 600; padding: 7px 13px;
+    border-radius: 8px; cursor: pointer; transition: background .15s, color .15s;
+  }
+  .segmented button:hover { color: var(--text); background: rgba(255, 255, 255, .04); }
+  .segmented button.active { color: #06211f; background: var(--accent); }
+  .metric { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; }
+  .metric select {
+    appearance: none; background: var(--panel2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 9px; padding: 7px 28px 7px 10px;
+    font: inherit; font-size: 13px; cursor: pointer;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: calc(100% - 15px) 52%, calc(100% - 10px) 52%;
+    background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
+  }
+  .chart-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 6px 0 8px; }
+  .chart-head h2, .runs-head h2 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+  .chart-head span { color: var(--dim); font-size: 11.5px; }
+  .chart-head.small { margin-top: 16px; }
+  .chart-wrap { position: relative; width: 100%; }
+  .chart-wrap.bar { height: 300px; }
+  .chart-wrap.cum { height: 168px; }
+  .runs-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 13px; }
+  .runs-head .muted { color: var(--muted); font-size: 12.5px; margin: 5px 0 0; }
+  .bucket-stats { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .chip {
+    border: 1px solid var(--border); border-radius: 999px; padding: 5px 10px;
+    font-size: 11.5px; color: var(--muted); background: var(--panel2); white-space: nowrap;
+  }
+  .chip strong { color: var(--text); font-weight: 650; }
+  .run-table { border: 1px solid var(--border); border-radius: 13px; overflow: hidden; }
+  .run-row {
+    display: grid; align-items: center; gap: 10px;
+    grid-template-columns: 88px 82px 80px 78px 72px minmax(120px, 1fr);
+    padding: 9px 14px; font-size: 12.5px; border-top: 1px solid rgba(31, 45, 61, .7);
+  }
+  .run-row:nth-child(even) { background: rgba(255, 255, 255, .014); }
+  .run-row:not(.run-head) { cursor: pointer; transition: background .12s; }
+  .run-row:not(.run-head):hover { background: rgba(45, 212, 191, .07); }
+  .run-row.active { background: var(--warm-soft); box-shadow: inset 3px 0 0 var(--warm); }
+  .run-head {
+    color: var(--dim); font-size: 10px; font-weight: 700; letter-spacing: .11em;
+    text-transform: uppercase; background: var(--panel2); border-top: 0;
+  }
+  .run-row .date { color: var(--text); }
+  .run-row .wd { color: var(--dim); }
+  .run-row .name { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .run-row.active .name, .run-row.active .date { color: var(--text); }
+  #runList { max-height: 410px; overflow-y: auto; }
+  .empty { padding: 26px 16px; text-align: center; color: var(--dim); font-size: 13px; }
+  #map { height: 520px; width: 100%; background: #0b141d; }
+  .map-meta { padding: 13px 16px 15px; border-top: 1px solid var(--border); }
+  .legend { display: flex; gap: 13px; flex-wrap: wrap; color: var(--dim); font-size: 11px; margin-bottom: 8px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .dot.all { background: #3f78b8; }
+  .dot.bucket { background: var(--warm); }
+  .dot.run { background: var(--danger); }
+  #mapInfo { color: var(--muted); font-size: 12px; min-height: 18px; }
+  #mapInfo strong { color: var(--text); font-weight: 650; }
+  footer { color: var(--dim); font-size: 11.5px; margin-top: 22px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .leaflet-container { font-family: inherit; background: #0b141d; }
+  .leaflet-control-attribution { background: rgba(10, 15, 22, .78) !important; color: var(--dim) !important; font-size: 9.5px !important; }
+  .leaflet-control-attribution a { color: var(--muted) !important; }
+  .leaflet-bar a { background: var(--panel) !important; color: var(--text) !important; border-color: var(--border) !important; }
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--panel); color: var(--text); }
+  .fallback { display: grid; place-items: center; height: 100%; color: var(--dim); font-size: 13px; padding: 20px; text-align: center; }
+  @media (max-width: 1180px) {
+    .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .run-row { grid-template-columns: 78px 74px 70px 70px 62px minmax(90px, 1fr); gap: 8px; padding: 9px 11px; }
+  }
+  @media (max-width: 980px) {
+    .wrap { padding: 20px 16px 34px; }
+    main { grid-template-columns: 1fr; grid-template-areas: "charts" "map" "runs"; }
+    .map-panel { position: static; }
+    #map { height: 380px; }
+    .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 620px) {
+    .cards { grid-template-columns: 1fr 1fr; }
+    .run-row { grid-template-columns: 74px 70px 62px 1fr; }
+    .run-row > :nth-child(4), .run-row > :nth-child(5) { display: none; }
+    .run-head > :nth-child(4), .run-head > :nth-child(5) { display: none; }
+    .chart-wrap.bar { height: 250px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">◈</div>
+      <div>
+        <h1>Runwhiz</h1>
+        <small>{{.YearLabel}} in running · generated {{.Generated}}</small>
+      </div>
+    </div>
+    <div class="period"><strong>{{.RunCount}}</strong> runs · {{.Summary.Note}}</div>
+  </header>
+
+  <section class="cards" aria-label="Year summary">
+    <div class="card accent">
+      <div class="label">Distance</div>
+      <div class="value">{{.Summary.DistanceLabel}}</div>
+      <div class="note">{{.Summary.Note}}</div>
+    </div>
+    <div class="card">
+      <div class="label">Runs</div>
+      <div class="value">{{.Summary.RunsLabel}}</div>
+      <div class="note">{{.Summary.AverageLabel}} average</div>
+    </div>
+    <div class="card">
+      <div class="label">Time</div>
+      <div class="value">{{.Summary.DurationLabel}}</div>
+      <div class="note">moving time · {{.Summary.PaceLabel}}</div>
+    </div>
+    <div class="card">
+      <div class="label">Elevation</div>
+      <div class="value">{{.Summary.ElevationLabel}}</div>
+      <div class="note">total climbing</div>
+    </div>
+    <div class="card warm">
+      <div class="label">Longest run</div>
+      <div class="value">{{.Summary.LongestLabel}}</div>
+      <div class="note">{{.Summary.LongestName}}</div>
+    </div>
+    <div class="card">
+      <div class="label">Today</div>
+      <div class="value">{{.Today}}</div>
+      <div class="note">click any bar to explore</div>
+    </div>
+  </section>
+
+  <main>
+    <section class="panel charts">
+      <div class="toolbar">
+        <div class="segmented" id="granSeg" role="tablist" aria-label="Granularity">
+          <button type="button" data-gran="run">Run</button>
+          <button type="button" data-gran="day">Day</button>
+          <button type="button" data-gran="week">Week</button>
+          <button type="button" data-gran="month" class="active">Month</button>
+          <button type="button" data-gran="year">Year</button>
+        </div>
+        <label class="metric">Metric
+          <select id="metric">
+            <option value="distance">Distance</option>
+            <option value="runs">Runs</option>
+            <option value="duration">Duration</option>
+            <option value="elevation">Elevation</option>
+          </select>
+        </label>
+      </div>
+      <div class="chart-head">
+        <h2 id="chartTitle">Distance by month</h2>
+        <span id="chartHint">click a bar to inspect</span>
+      </div>
+      <div class="chart-wrap bar"><canvas id="barChart"></canvas></div>
+      <div class="chart-head small">
+        <h2>Cumulative distance</h2>
+        <span id="cumTotal"></span>
+      </div>
+      <div class="chart-wrap cum"><canvas id="cumChart"></canvas></div>
+    </section>
+
+    <aside class="panel map-panel">
+      <div id="map"><div class="fallback">Map needs an internet connection for OpenStreetMap tiles.</div></div>
+      <div class="map-meta">
+        <div class="legend">
+          <span><i class="dot all"></i> all runs</span>
+          <span><i class="dot bucket"></i> selected bucket</span>
+          <span><i class="dot run"></i> selected run</span>
+        </div>
+        <div id="mapInfo">Select a bucket or run to see its route.</div>
+      </div>
+    </aside>
+
+    <section class="panel runs-panel">
+      <div class="runs-head">
+        <div>
+          <h2 id="bucketTitle">Runs</h2>
+          <p class="muted" id="bucketSub"></p>
+        </div>
+        <div class="bucket-stats" id="bucketStats"></div>
+      </div>
+      <div class="run-table">
+        <div class="run-row run-head">
+          <div>Date</div><div>Distance</div><div>Time</div><div>Pace</div><div>Elev</div><div>Activity</div>
+        </div>
+        <div id="runList"><div class="empty">Loading runs…</div></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>Generated by Runwhiz · {{.RunCount}} GPX activities · {{.Summary.Note}}</span>
+    <span>Charts: Chart.js · Map: Leaflet + OpenStreetMap</span>
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const DATA = {{.Data}};
+
+const state = { gran: 'month', metric: 'distance', bucket: null, run: null };
+const granSeg = document.getElementById('granSeg');
+const metricSel = document.getElementById('metric');
+const chartTitle = document.getElementById('chartTitle');
+const bucketTitle = document.getElementById('bucketTitle');
+const bucketSub = document.getElementById('bucketSub');
+const bucketStats = document.getElementById('bucketStats');
+const runList = document.getElementById('runList');
+
+const METRICS = {
+  distance: {
+    label: 'Distance', unit: 'km',
+    value: b => b.distance,
+    short: v => v >= 100 ? v.toFixed(0) : v.toFixed(1),
+    tooltip: b => b.distance.toFixed(1) + ' km'
+  },
+  runs: {
+    label: 'Runs', unit: '',
+    value: b => b.count,
+    short: v => String(Math.round(v)),
+    tooltip: b => b.count + (b.count === 1 ? ' run' : ' runs')
+  },
+  duration: {
+    label: 'Duration', unit: 'hours',
+    value: b => b.duration / 3600,
+    short: v => v >= 10 ? v.toFixed(0) + 'h' : v.toFixed(1) + 'h',
+    tooltip: b => b.durationLabel
+  },
+  elevation: {
+    label: 'Elevation', unit: 'm',
+    value: b => b.elevation,
+    short: v => Math.round(v) + 'm',
+    tooltip: b => Math.round(b.elevation) + ' m'
+  }
+};
+
+function currentBuckets() { return DATA.buckets[state.gran] || []; }
+
+let barChart = null;
+let cumChart = null;
+let map = null;
+let runLayers = [];
+let markerLayer = null;
+
+function fmtDuration(seconds) {
+  const s = Math.max(0, Math.round(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (h > 0) return h + 'h ' + String(m).padStart(2, '0') + 'm';
+  return m + 'm';
+}
+
+function barColors(values) {
+  const max = Math.max(...values, 1);
+  return values.map((v, i) => {
+    if (i === state.bucket) return '#ffb86b';
+    const t = max > 0 ? v / max : 0;
+    return 'rgba(45, 212, 191, ' + (0.30 + 0.62 * t).toFixed(3) + ')';
+  });
+}
+
+function updateBarChart() {
+  if (!barChart) return;
+  const buckets = currentBuckets();
+  const metric = METRICS[state.metric];
+  const values = buckets.map(metric.value);
+  const labels = buckets.map(b => b.label);
+
+  barChart.data.labels = labels;
+  barChart.data.datasets[0].data = values;
+  barChart.data.datasets[0].backgroundColor = barColors(values);
+  barChart.data.datasets[0].hoverBackgroundColor = '#5eead4';
+  barChart.options.scales.y.title.text = metric.unit;
+  barChart.options.scales.y.ticks.callback = v => metric.short(v);
+  chartTitle.textContent = metric.label + ' by ' + state.gran;
+  barChart.update('none');
+}
+
+function createBarChart() {
+  if (!window.Chart) return;
+  const ctx = document.getElementById('barChart');
+  const metric = METRICS[state.metric];
+  barChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: [],
+      datasets: [{
+        data: [],
+        borderRadius: 4,
+        borderSkipped: false,
+        maxBarThickness: 42
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 320 },
+      interaction: { mode: 'index', intersect: false },
+      onClick: (evt, elements) => {
+        if (elements.length > 0) selectBucket(elements[0].index, { fit: true });
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#111b26',
+          borderColor: '#2a3b4e',
+          borderWidth: 1,
+          titleColor: '#e7eef7',
+          bodyColor: '#a9bdd4',
+          padding: 10,
+          displayColors: false,
+          callbacks: {
+            title: items => {
+              const b = currentBuckets()[items[0].dataIndex];
+              return b ? b.full : items[0].label;
+            },
+            label: ctx => {
+              const b = currentBuckets()[ctx.dataIndex];
+              const m = METRICS[state.metric];
+              return b ? [m.tooltip(b), b.count + (b.count === 1 ? ' run' : ' runs')] : '';
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 18, color: '#71859b', font: { size: 10.5 } },
+          border: { color: '#243343' }
+        },
+        y: {
+          beginAtZero: true,
+          title: { display: true, text: metric.unit, color: '#5d7086', font: { size: 10 } },
+          grid: { color: 'rgba(148, 163, 184, .10)' },
+          ticks: { color: '#71859b', font: { size: 10.5 }, callback: v => metric.short(v) },
+          border: { display: false }
+        }
+      }
+    }
+  });
+}
+
+function createCumChart() {
+  if (!window.Chart) return;
+  const ctx = document.getElementById('cumChart');
+  const labels = DATA.cumulative.map(p => p.date);
+  const values = DATA.cumulative.map(p => p.km);
+  const gradient = ctx.getContext('2d').createLinearGradient(0, 0, 0, 168);
+  gradient.addColorStop(0, 'rgba(45, 212, 191, .28)');
+  gradient.addColorStop(1, 'rgba(45, 212, 191, .01)');
+
+  const todayLine = {
+    id: 'todayLine',
+    afterDatasetsDraw(chart) {
+      if (DATA.todayIndex == null || DATA.todayIndex < 0) return;
+      const scale = chart.scales.x;
+      if (!scale) return;
+      const x = scale.getPixelForValue(DATA.todayIndex);
+      if (!Number.isFinite(x)) return;
+      const area = chart.chartArea;
+      const c = chart.ctx;
+      c.save();
+      c.setLineDash([4, 4]);
+      c.strokeStyle = 'rgba(255, 184, 107, .55)';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(x, area.top);
+      c.lineTo(x, area.bottom);
+      c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = 'rgba(255, 184, 107, .85)';
+      c.font = '10px ui-sans-serif, system-ui, sans-serif';
+      c.fillText('today', Math.min(x + 5, area.right - 32), area.top + 11);
+      c.restore();
+    }
+  };
+
+  cumChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        borderColor: '#2dd4bf',
+        backgroundColor: gradient,
+        borderWidth: 2,
+        pointRadius: 0,
+        hoverRadius: 4,
+        tension: 0.22,
+        fill: true
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 450 },
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#111b26', borderColor: '#2a3b4e', borderWidth: 1,
+          titleColor: '#e7eef7', bodyColor: '#a9bdd4', displayColors: false,
+          callbacks: {
+            title: items => labels[items[0].dataIndex] || '',
+            label: ctx => ctx.parsed.y.toFixed(1) + ' km total'
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 8, color: '#71859b', font: { size: 10 } },
+          border: { color: '#243343' }
+        },
+        y: {
+          beginAtZero: true,
+          grid: { color: 'rgba(148, 163, 184, .08)' },
+          ticks: { color: '#71859b', font: { size: 10 }, callback: v => v + ' km' },
+          border: { display: false }
+        }
+      }
+    },
+    plugins: [todayLine]
+  });
+
+  if (values.length) {
+    document.getElementById('cumTotal').textContent = values[values.length - 1].toFixed(1) + ' km by ' + labels[labels.length - 1];
+  }
+}
+
+function lastActive(buckets) {
+  for (let i = buckets.length - 1; i >= 0; i--) {
+    if (buckets[i] && buckets[i].count > 0) return i;
+  }
+  return buckets.length ? buckets.length - 1 : -1;
+}
+
+function setGran(g) {
+  state.gran = g;
+  state.run = null;
+  for (const b of granSeg.querySelectorAll('button')) {
+    b.classList.toggle('active', b.dataset.gran === g);
+  }
+  updateBarChart();
+  const idx = lastActive(currentBuckets());
+  state.bucket = idx;
+  selectBucket(idx, { fit: true });
+}
+
+function selectBucket(index, opts) {
+  const buckets = currentBuckets();
+  const b = buckets[index];
+  if (!b) return;
+  state.bucket = index;
+  state.run = b.runs.length === 1 ? b.runs[0] : null;
+
+  bucketTitle.textContent = b.full;
+  bucketSub.textContent = b.count === 0
+    ? 'No runs in this bucket'
+    : b.count + (b.count === 1 ? ' run' : ' runs') + ' · ' + b.distance.toFixed(1) + ' km · ' + b.durationLabel + ' · ' + Math.round(b.elevation) + ' m climbed';
+  bucketStats.innerHTML =
+    '<span class="chip"><strong>' + b.count + '</strong> runs</span>' +
+    '<span class="chip"><strong>' + b.distance.toFixed(1) + '</strong> km</span>' +
+    '<span class="chip"><strong>' + b.durationLabel + '</strong></span>' +
+    '<span class="chip">↑ <strong>' + Math.round(b.elevation) + '</strong> m</span>';
+
+  renderRunList(b);
+  if (barChart) {
+    const values = barChart.data.datasets[0].data;
+    barChart.data.datasets[0].backgroundColor = barColors(values);
+    barChart.update('none');
+  }
+  highlightMap(b, opts && opts.fit);
+}
+
+function renderRunList(bucket) {
+  runList.innerHTML = '';
+  const rows = bucket.runs.map(id => DATA.runs[id]).filter(Boolean);
+  if (!rows.length) {
+    runList.innerHTML = '<div class="empty">No runs here. Try another bar or granularity.</div>';
+    return;
+  }
+  for (const r of rows) {
+    const row = document.createElement('div');
+    row.className = 'run-row' + (state.run === r.id ? ' active' : '');
+    row.dataset.run = r.id;
+    row.title = r.source;
+    row.innerHTML =
+      '<div class="date">' + r.dateLabel + ' <span class="wd">' + r.weekday + '</span></div>' +
+      '<div>' + r.distance.toFixed(1) + ' km</div>' +
+      '<div>' + r.durationLabel + '</div>' +
+      '<div>' + r.pace + '</div>' +
+      '<div>' + Math.round(r.elevation) + ' m</div>' +
+      '<div class="name">' + escapeHTML(r.name) + '</div>';
+    row.addEventListener('click', () => selectRun(r.id, { fit: true }));
+    runList.appendChild(row);
+  }
+}
+
+function selectRun(id, opts) {
+  const r = DATA.runs[id];
+  if (!r) return;
+  state.run = id;
+  for (const row of runList.querySelectorAll('.run-row')) {
+    row.classList.toggle('active', Number(row.dataset.run) === id);
+  }
+  const b = currentBuckets()[state.bucket];
+  if (b) {
+    highlightMap(b, false);
+    if (opts && opts.fit) fitRun(r);
+  }
+  showRunInfo(r);
+}
+
+function showRunInfo(r) {
+  document.getElementById('mapInfo').innerHTML =
+    '<strong>' + escapeHTML(r.name) + '</strong> · ' + r.dateLabel + ' ' + r.timeLabel +
+    ' · ' + r.distance.toFixed(1) + ' km · ' + r.durationLabel + ' · ' + r.pace;
+}
+
+function fitRun(r) {
+  if (!map || !r.points || r.points.length < 2) return;
+  const bounds = L.latLngBounds(r.points.map(p => [p[0], p[1]]));
+  map.fitBounds(bounds, { padding: [26, 26], maxZoom: 16 });
+}
+
+function routeStyle(kind) {
+  if (kind === 'run') return { color: '#f87171', weight: 5, opacity: 0.98 };
+  if (kind === 'bucket') return { color: '#ffb86b', weight: 3.5, opacity: 0.9 };
+  return { color: '#4f8fd6', weight: 2, opacity: 0.22 };
+}
+
+function highlightMap(bucket, fit) {
+  if (!map) return;
+  const inBucket = new Set(bucket.runs);
+  const bounds = [];
+  const toFront = [];
+  for (const layer of runLayers) {
+    let kind = 'base';
+    if (inBucket.has(layer.runId)) kind = 'bucket';
+    if (layer.runId === state.run) kind = 'run';
+    layer.setStyle(routeStyle(kind));
+    if (kind !== 'base') toFront.push(layer);
+    if (kind !== 'base' && layer.runPoints && layer.runPoints.length) {
+      for (const p of layer.runPoints) bounds.push([p[0], p[1]]);
+    }
+  }
+  for (const layer of toFront) layer.bringToFront();
+  if (state.run != null) {
+    const selected = runLayers.find(l => l.runId === state.run);
+    if (selected) selected.bringToFront();
+  }
+  if (markerLayer) {
+    markerLayer.clearLayers();
+    if (state.run != null) {
+      const r = DATA.runs[state.run];
+      if (r && r.points.length) {
+        const start = r.points[0];
+        const end = r.points[r.points.length - 1];
+        L.circleMarker(start, { radius: 6, color: '#0a0f16', weight: 2, fillColor: '#34d399', fillOpacity: 1 }).addTo(markerLayer);
+        L.circleMarker(end, { radius: 6, color: '#0a0f16', weight: 2, fillColor: '#f87171', fillOpacity: 1 }).addTo(markerLayer);
+      }
+    }
+    markerLayer.eachLayer(layer => layer.bringToFront());
+  }
+  if (fit) {
+    if (bounds.length > 1) {
+      map.fitBounds(L.latLngBounds(bounds), { padding: [30, 30], maxZoom: 16 });
+    } else if (bounds.length === 1) {
+      map.setView(bounds[0], 15);
+    }
+  }
+  if (state.run != null) {
+    const r = DATA.runs[state.run];
+    if (r) showRunInfo(r);
+  } else {
+    document.getElementById('mapInfo').innerHTML =
+      '<strong>' + bucket.full + '</strong> · ' + bucket.count + (bucket.count === 1 ? ' run' : ' runs') +
+      ' · ' + bucket.distance.toFixed(1) + ' km' + (bucket.count > 0 ? ' · click a run below to zoom in' : '');
+  }
+}
+
+function initMap() {
+  const mapEl = document.getElementById('map');
+  if (!window.L) {
+    mapEl.innerHTML = '<div class="fallback">Map could not load Leaflet. The charts and run table still work offline.</div>';
+    return;
+  }
+  mapEl.innerHTML = '';
+  map = L.map(mapEl, { scrollWheelZoom: true, zoomControl: true });
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+  }).addTo(map);
+  markerLayer = L.layerGroup().addTo(map);
+
+  const allBounds = [];
+  for (const r of DATA.runs) {
+    if (!r.points || r.points.length < 2) continue;
+    const style = routeStyle('base');
+    style.interactive = false;
+    const layer = L.polyline(r.points, style);
+    layer.runId = r.id;
+    layer.runPoints = r.points;
+    layer.addTo(map);
+    runLayers.push(layer);
+    for (const p of r.points) allBounds.push([p[0], p[1]]);
+  }
+  if (allBounds.length) {
+    map.fitBounds(L.latLngBounds(allBounds), { padding: [24, 24] });
+  } else {
+    map.setView([59.33, 18.06], 11);
+  }
+}
+
+function escapeHTML(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+granSeg.addEventListener('click', e => {
+  const btn = e.target.closest('button[data-gran]');
+  if (btn) setGran(btn.dataset.gran);
+});
+metricSel.addEventListener('change', () => {
+  state.metric = metricSel.value;
+  updateBarChart();
+});
+
+createBarChart();
+createCumChart();
+updateBarChart();
+initMap();
+if (currentBuckets().length) {
+  selectBucket(lastActive(currentBuckets()), { fit: true });
+} else {
+  bucketTitle.textContent = 'No runs';
+  bucketSub.textContent = 'No GPX activities were found for this period.';
+  runList.innerHTML = '<div class="empty">No runs found.</div>';
+}
+</script>
+</body>
+</html>
