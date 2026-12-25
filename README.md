@@ -18,12 +18,51 @@ It gives you:
 
 Runwhiz requires Go 1.22 or newer.
 
+Build directly with Go:
+
 ```bash
 go build -o runwhiz .
 ```
 
 This produces a single `runwhiz` binary. You can also use `go install .` if
 your `GOBIN` is on your `PATH`.
+
+### Building with Make
+
+A `Makefile` is included with common targets:
+
+```bash
+make            # build for the host platform (same as `make build`)
+make build      # build the host binary as ./runwhiz
+make test       # run the tests
+make vet        # run go vet
+make fmt        # check formatting
+make clean      # remove build artifacts
+make help       # list targets and supported platforms
+```
+
+To cross-compile release binaries for Linux, macOS and Windows, run:
+
+```bash
+make dist
+```
+
+This builds statically linked binaries into `dist/`, one file per platform,
+named like `runwhiz-<version>-<os>-<arch>` (with a `.exe` suffix on Windows):
+
+| OS      | Architectures |
+| ------- | ------------- |
+| Linux   | `amd64`, `arm64` |
+| macOS   | `amd64`, `arm64` (Apple Silicon) |
+| Windows | `amd64`, `arm64` |
+
+Individual platforms can be built on their own, for example:
+
+```bash
+make linux/arm64
+make darwin/arm64
+make windows/amd64
+```
 
 ## Usage
 
@@ -92,6 +131,9 @@ go vet ./...
 go test ./...
 go build ./...
 ```
+
+The same checks are available through `make fmt`, `make vet`, `make test` and
+`make build`.
 
 ## License
 
