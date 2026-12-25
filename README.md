@@ -1,5 +1,7 @@
 # Runwhiz
 
+![Runwhiz TUI showing runs per day](screenshot.png)
+
 Runwhiz is a small command-line tool in Go that turns a folder of running
 track files into a yearly review. It reads GPX files, then shows your running
 in the terminal or as an interactive HTML dashboard.
@@ -76,8 +78,6 @@ With no path given, Runwhiz looks for a `./runs` folder and falls back to the
 current directory. Both folders and individual files are accepted.
 
 ### Interactive terminal UI (default)
-
-![Runwhiz TUI showing runs per day](screenshot.png)
 
 ```bash
 runwhiz ./runs
