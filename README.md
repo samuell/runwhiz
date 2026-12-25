@@ -77,6 +77,8 @@ current directory. Both folders and individual files are accepted.
 
 ### Interactive terminal UI (default)
 
+![Runwhiz TUI showing runs per day](screenshot.png)
+
 ```bash
 runwhiz ./runs
 runwhiz -year 2026 -gran week ./runs
